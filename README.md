@@ -2,6 +2,8 @@
 
 Ask questions about your own documents and get answers that **cite the exact passage**. Runs entirely on your machine with a local LLM ([Ollama](https://ollama.com)): no cloud API, no API keys, and your files never leave the computer. **Demo project**, small on purpose.
 
+![Demo: three questions, the last one is not covered by the documents](docs/demo.gif)
+
 ![Answer to a question with the cited passage highlighted next to it](docs/screenshot.png)
 
 ## What it does
