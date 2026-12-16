@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private RAG</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%275%27 fill=%27%2314213D%27/%3E%3Crect x=%275%27 y=%277%27 width=%279%27 height=%272.4%27 rx=%271.2%27 fill=%27%23FAFBFD%27/%3E%3Crect x=%275%27 y=%2711%27 width=%2714%27 height=%273.4%27 rx=%271%27 fill=%27%23FFDF4A%27/%3E%3Crect x=%275%27 y=%2716%27 width=%2711%27 height=%272.4%27 rx=%271.2%27 fill=%27%23FAFBFD%27/%3E%3C/svg%3E">
+<style>
+:root{
+  --bench:#E8ECF2; --sheet:#FAFBFD; --ink:#14213D; --graphite:#566174; --rule:#C9D1DD; --chip:#DCE2EB;
+  --marker:#FFDF4A; --stamp:#C8321E; --ok:#1F8A5B;
+  --serif:Charter,"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bench);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:3px}
+
+.app{display:grid;grid-template-columns:260px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh}
+
+/* header */
+header{grid-column:1/-1;display:flex;align-items:center;gap:28px;padding:0 28px;height:56px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:17px;letter-spacing:-.01em}
+.mark{width:24px;height:24px;border-radius:5px;background:var(--ink);display:block}
+.status{margin-left:auto;display:flex;gap:22px;font-size:13px;color:var(--graphite);flex-wrap:wrap;justify-content:flex-end}
+.st{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--graphite);flex:none}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--stamp)}
+.st.bad{color:var(--stamp);font-weight:600}
+
+/* library */
+aside.lib{padding:6px 20px 24px 28px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+aside.lib summary{list-style:none;font-weight:650;font-size:13px;color:var(--graphite);display:flex;justify-content:space-between;cursor:default;pointer-events:none}
+aside.lib summary::-webkit-details-marker{display:none}
+.docs{margin-top:8px}
+.libtools{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.doc{display:grid;grid-template-columns:34px minmax(0,1fr) auto 22px;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--rule);font-size:13.5px}
+.doc:last-child{border-bottom:1px solid var(--rule)}
+.doc .ty{font:600 11px var(--mono);color:var(--graphite)}
+.doc .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc .ct{font:12px var(--mono);color:var(--graphite)}
+.doc button{background:none;border:0;cursor:pointer;color:var(--graphite);font-size:17px;line-height:1;padding:0;width:22px;height:22px;border-radius:4px}
+.doc button:hover{color:var(--stamp);background:var(--chip)}
+.add{display:block;width:100%;text-align:left;border:1.5px dashed #9AA6B8;background:none;border-radius:6px;padding:12px 14px;cursor:pointer;font-size:13.5px;transition:background .15s,border-color .15s}
+.add:hover,.add.over{background:var(--sheet);border-color:var(--ink)}
+.add small{display:block;color:var(--graphite);font-size:12px;margin-top:2px}
+#msg-upload{font-size:12.5px;min-height:18px;color:var(--graphite)}
+#msg-upload.bad{color:var(--stamp)}
+.note{font-size:12.5px;color:var(--graphite);line-height:1.5}
+
+/* the sheet */
+section.chat{background:var(--sheet);border-radius:10px 0 0 0;display:flex;flex-direction:column;min-width:0;min-height:0;box-shadow:-1px -1px 0 var(--rule)}
+.thread{flex:1;overflow:auto;padding:44px 56px 20px;scroll-behavior:smooth}
+.wrap{max-width:1080px;margin:0 auto}
+
+.empty{max-width:640px;padding-top:4vh}
+.empty h2{font:600 34px/1.15 var(--serif);letter-spacing:-.015em;margin:0 0 12px}
+.empty p{font:17px/1.55 var(--serif);color:var(--graphite);margin:0 0 30px;max-width:34em}
+.starters{list-style:none;margin:0;padding:0}
+.starters li{border-top:1px solid var(--rule)}
+.starters li:last-child{border-bottom:1px solid var(--rule)}
+.starters button{display:flex;width:100%;align-items:baseline;justify-content:space-between;gap:16px;text-align:left;background:none;border:0;padding:13px 2px;cursor:pointer;font:18px/1.35 var(--serif)}
+.starters button span:first-child{background:linear-gradient(var(--marker),var(--marker)) 0 92%/0 .42em no-repeat;transition:background-size .25s ease}
+.starters button:hover span:first-child,.starters button:focus-visible span:first-child{background-size:100% .42em}
+.starters .why{font:12.5px var(--sans);color:var(--graphite);white-space:nowrap}
+
+.turn{padding-bottom:52px;scroll-margin-top:8px}
+.turn:last-child{min-height:62vh}
+.turn+.turn{border-top:1px solid var(--rule);padding-top:36px}
+.q{font:600 26px/1.25 var(--serif);letter-spacing:-.01em;margin:0 0 22px;max-width:30em}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:52px;align-items:start}
+.txt{font:18px/1.65 var(--serif);white-space:pre-wrap;overflow-wrap:break-word;max-width:34em}
+.cur::after{content:"";display:inline-block;width:.5em;height:1.05em;background:var(--marker);vertical-align:-.17em;margin-left:3px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.cite{display:inline-block;min-width:19px;padding:0 5px;margin:0 1px;border:0;border-radius:3px;background:var(--marker);color:var(--ink);font:700 11.5px/18px var(--sans);vertical-align:2px;cursor:pointer;transition:background .12s,color .12s}
+.cite:hover{background:var(--ink);color:var(--sheet)}
+
+.stamp{display:inline-block;margin:0 0 14px;padding:5px 12px;border:2px solid var(--stamp);outline:1px solid var(--stamp);outline-offset:2px;border-radius:4px;color:var(--stamp);font:700 15px var(--sans);transform:rotate(-2deg);animation:press .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes press{from{transform:rotate(-2deg) scale(1.3);opacity:0}to{transform:rotate(-2deg) scale(1);opacity:1}}
+.reason{font-size:13px;color:var(--graphite);margin:2px 0 14px}
+.problem{margin-top:14px;font-size:14px;color:var(--stamp);font-weight:550;max-width:34em}
+.caution{margin-top:14px;font-size:13.5px;color:var(--ink);background:#FFF3B8;border-left:3px solid var(--marker);padding:8px 12px;max-width:34em}
+
+/* passages */
+.passages h3{font-size:13px;font-weight:650;color:var(--graphite);margin:4px 0 8px}
+.src{display:grid;grid-template-columns:26px minmax(0,1fr);gap:0 12px;padding:14px 0;border-top:1px solid var(--rule);transition:opacity .3s}
+.src .n{width:22px;height:22px;border-radius:4px;background:var(--chip);color:var(--graphite);font:700 12px/22px var(--mono);text-align:center}
+.src.cited .n{background:var(--marker);color:var(--ink)}
+.src.dim{opacity:.5}
+.src.dim:hover,.src.dim:focus-within{opacity:1}
+.src .where{font-size:13px;line-height:1.35;margin-bottom:5px}
+.src .where b{font-weight:650}
+.src .where span{color:var(--graphite)}
+.src .where b{background:linear-gradient(var(--marker),var(--marker)) 0 88%/0 .4em no-repeat}
+.src.flash .where b{animation:sweep .7s ease forwards}
+@keyframes sweep{to{background-size:100% .4em}}
+.src.flash .n{outline:2px solid var(--ink)}
+.excerpt{font:15px/1.58 var(--serif);color:#27334F;white-space:pre-wrap;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.src.open .excerpt{display:block;-webkit-line-clamp:unset}
+mark{background:linear-gradient(transparent 38%,var(--marker) 38%);color:inherit;padding:0 1px}
+
+/* composer */
+.composer{padding:14px 56px 20px;border-top:1px solid var(--rule)}
+.composer .wrap{display:flex;gap:12px;align-items:flex-end}
+textarea{flex:1;resize:none;height:50px;max-height:150px;background:var(--sheet);border:1.5px solid #9AA6B8;color:var(--ink);border-radius:8px;padding:12px 14px;font:17px/1.4 var(--serif);outline:none}
+textarea:focus{border-color:var(--ink)}
+textarea:focus-visible{outline:none;box-shadow:0 0 0 3px var(--marker)}
+textarea::placeholder{color:#7A8598}
+.send{height:50px;padding:0 24px;border:0;border-radius:8px;background:var(--ink);color:var(--sheet);font-weight:650;font-size:15px;cursor:pointer}
+.send:hover{background:#22345E}
+.send:disabled{opacity:.4;cursor:not-allowed}
+.hint{max-width:1080px;margin:7px auto 0;font-size:12px;color:var(--graphite)}
+
+@media (max-width:1100px){
+  .cols{grid-template-columns:minmax(0,1fr);gap:26px}
+  .thread{padding:32px 32px 16px}.composer{padding:12px 32px 16px}
+}
+@media (max-width:820px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+  header{flex-wrap:wrap;height:auto;padding:12px 20px;gap:6px 20px}
+  .status{margin-left:0;justify-content:flex-start;gap:6px 16px}
+  aside.lib{padding:0 20px 10px;max-height:46vh}
+  aside.lib summary{pointer-events:auto;cursor:pointer;padding:4px 0}
+  section.chat{border-radius:10px 10px 0 0}
+  .thread{padding:24px 20px 12px}.composer{padding:10px 20px 14px}
+  .empty h2{font-size:28px}.q{font-size:22px}.txt{font-size:17px}
+  .starters .why{display:none}
+  .hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .src.flash .where b{background-size:100% .4em}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#14213D"/><rect x="5" y="7" width="9" height="2.4" rx="1.2" fill="#FAFBFD"/><rect x="5" y="11" width="14" height="3.4" rx="1" fill="#FFDF4A"/><rect x="5" y="16" width="11" height="2.4" rx="1.2" fill="#FAFBFD"/></svg>
+      Private RAG
+    </div>
+    <div class="status" aria-label="Status">
+      <div class="st"><span class="dot ok"></span><span>Runs on this machine</span></div>
+      <div class="st" id="p-llm"><span class="dot"></span><span>Checking Ollama</span></div>
+      <div class="st" id="p-search"><span class="dot ok"></span><span>Search</span></div>
+    </div>
+  </header>
+
+  <aside class="lib">
+    <details id="lib" open>
+      <summary><span>Library</span><span id="lib-count"></span></summary>
+      <div class="docs" id="docs"></div>
+      <div class="libtools">
+        <button class="add" id="drop" type="button">Add files<small>Drop here or browse. .md, .txt or PDF with a text layer, up to 10 MB.</small></button>
+        <input type="file" id="file" accept=".md,.markdown,.txt,.pdf" multiple hidden>
+        <div id="msg-upload" role="status"></div>
+        <div class="note">The bundled files are a fictional company handbook made for this demo.</div>
+      </div>
+    </details>
+  </aside>
+
+  <section class="chat">
+    <div class="thread" id="thread"><div class="wrap" id="wrap">
+      <div class="empty" id="empty">
+        <h2>What do the documents say?</h2>
+        <p>Answers come only from the files in the library, and each one points to the passage it came from.</p>
+        <ul class="starters" id="chips"></ul>
+      </div>
+    </div></div>
+    <form class="composer" id="form">
+      <div class="wrap">
+        <textarea id="q" placeholder="Ask about the documents" aria-label="Question" rows="1" maxlength="1000"></textarea>
+        <button class="send" id="send" type="submit">Ask</button>
+      </div>
+      <div class="hint">Enter sends. Shift+Enter adds a line.</div>
+    </form>
+  </section>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const SUGGEST = [
+  ["How many days of annual leave do I get?", ""],
+  ["Can I work from another country, and for how long?", ""],
+  ["Who has to approve a 700 EUR expense?", ""],
+  ["How fast must I report a phishing incident?", ""],
+  ["What is the stock option vesting schedule?", "Not in the files, should be refused"],
+];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+const lib = $('#lib');
+if (matchMedia('(max-width:820px)').matches) lib.open = false;
+lib.addEventListener('toggle', () => { if (!matchMedia('(max-width:820px)').matches) lib.open = true; });
+
+async function refreshStatus() {
+  try {
+    const s = await (await fetch('/api/status')).json();
+    const o = s.ollama, ok = o.reachable && o.chat_model_ready && o.embed_model_ready;
+    const llm = $('#p-llm');
+    llm.querySelector('.dot').className = 'dot ' + (ok ? 'ok' : 'bad');
+    llm.classList.toggle('bad', !ok);
+    llm.querySelector('span:last-child').textContent = !o.reachable ? 'Ollama is not running'
+      : !o.chat_model_ready ? `Model ${s.chat_model} is not pulled`
+      : !o.embed_model_ready ? `Model ${s.embed_model} is not pulled` : s.chat_model;
+    $('#p-search span:last-child').textContent = s.search;
+  } catch {
+    $('#p-llm .dot').className = 'dot bad'; $('#p-llm').classList.add('bad');
+    $('#p-llm span:last-child').textContent = 'Server is not reachable';
+  }
+}
+async function refreshDocs() {
+  const docs = await (await fetch('/api/docs')).json();
+  const box = $('#docs'); box.replaceChildren();
+  $('#lib-count').textContent = docs.length ? docs.length + (docs.length === 1 ? ' file' : ' files') : '';
+  docs.forEach(d => {
+    const row = el('div', 'doc');
+    const ct = el('span', 'ct', d.n_chunks); ct.title = d.n_chunks + ' passages';
+    const x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + d.name + ' from the library');
+    x.onclick = async () => { await fetch('/api/docs/' + d.id, { method: 'DELETE' }); refreshDocs(); };
+    row.append(el('span', 'ty', d.kind), el('span', 'nm', d.name), ct, x); box.append(row);
+  });
+  if (!docs.length) box.append(el('div', 'note', 'The library is empty. Add files below to start asking.'));
+}
+async function upload(files) {
+  const m = $('#msg-upload'); m.className = '';
+  for (const f of files) {
+    const fd = new FormData(); fd.append('file', f);
+    m.textContent = 'Indexing ' + f.name + '…';
+    let r, j;
+    try { r = await fetch('/api/docs', { method: 'POST', body: fd }); j = await r.json(); }
+    catch { m.className = 'bad'; m.textContent = f.name + ': the server did not respond.'; return; }
+    if (!r.ok) { m.className = 'bad'; m.textContent = f.name + ': ' + (j.detail || 'could not be indexed.'); return; }
+    m.textContent = j.duplicate ? f.name + ' is already in the library.' : `${f.name}: ${j.chunks} passages indexed.`;
+  }
+  refreshDocs(); refreshStatus();
+}
+const drop = $('#drop'), file = $('#file');
+drop.onclick = () => file.click();
+file.onchange = () => { upload([...file.files]); file.value = ''; };
+['dragenter','dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => upload([...e.dataTransfer.files]));
+
+SUGGEST.forEach(([t, why]) => {
+  const li = el('li'), b = el('button'); b.type = 'button';
+  b.append(el('span', '', t)); if (why) b.append(el('span', 'why', why));
+  b.onclick = () => ask(t); li.append(b); $('#chips').append(li);
+});
+
+function highlight(text, terms) {
+  const frag = document.createDocumentFragment();
+  if (!terms.length) { frag.append(text); return frag; }
+  const re = new RegExp('\\b(' + terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\w*').join('|') + ')', 'gi');
+  let last = 0, m;
+  while ((m = re.exec(text))) { frag.append(text.slice(last, m.index)); frag.append(el('mark', '', m[0])); last = m.index + m[0].length; }
+  frag.append(text.slice(last)); return frag;
+}
+function renderAnswer(box, text, cursor, onCite) {
+  box.replaceChildren();
+  text.split(/(\[\d+\])/).forEach(part => {
+    const m = part.match(/^\[(\d+)\]$/);
+    if (m) { const b = el('button', 'cite', m[1]); b.type = 'button'; b.setAttribute('aria-label', 'Show passage ' + m[1]); b.onclick = () => onCite(+m[1]); box.append(b); }
+    else box.append(part);
+  });
+  box.classList.toggle('cur', cursor);
+}
+let busy = false;
+async function ask(question) {
+  question = question.trim();
+  if (busy || !question) return;
+  busy = true; $('#send').disabled = true; $('#empty')?.remove();
+  const turn = el('article', 'turn'), cols = el('div', 'cols'), left = el('div'), passages = el('div', 'passages');
+  const txt = el('div', 'txt cur'), tail = el('div'), head = el('h3', '', 'Passages');
+  tail.setAttribute('aria-live', 'polite');
+  left.append(txt, tail); passages.hidden = true; passages.append(head); cols.append(left, passages);
+  turn.append(el('h2', 'q', question), cols); $('#wrap').append(turn);
+  const thread = $('#thread'), scroll = () => {};  // keep the question and answer in view; do not chase the bottom
+  turn.scrollIntoView({ block: 'start' });
+  let answer = '', cards = {};
+  const flash = n => {
+    const c = cards[n]; if (!c) return;
+    c.classList.remove('flash'); void c.offsetWidth;
+    c.classList.add('open', 'flash'); c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    setTimeout(() => c.classList.remove('flash'), 1600);
+  };
+  const problem = msg => tail.append(el('div', 'problem', msg));
+  try {
+    const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
+    if (!r.ok) throw new Error('The server answered with HTTP ' + r.status + '.');
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    while (true) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const raw = buf.slice(0, i); buf = buf.slice(i + 2);
+        const ev = raw.match(/^event: (.*)$/m)?.[1], data = JSON.parse(raw.match(/^data: (.*)$/m)[1]);
+        if (ev === 'sources') {
+          data.sources.forEach(s => {
+            const c = el('div', 'src'), body = el('div'), where = el('div', 'where'), ex = el('div', 'excerpt');
+            const part = s.section.split('›').pop().trim();
+            where.append(el('b', '', s.doc), el('span', '', '  ' + part + (s.page ? ', page ' + s.page : '')));
+            where.title = s.section;
+            ex.append(highlight(s.text, s.matched));
+            ex.tabIndex = 0; ex.setAttribute('role', 'button'); ex.setAttribute('aria-expanded', 'false');
+            const toggle = () => { const o = c.classList.toggle('open'); ex.setAttribute('aria-expanded', o); };
+            ex.onclick = toggle; ex.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
+            body.append(where, ex); c.append(el('div', 'n', s.n), body); passages.append(c); cards[s.n] = c;
+          });
+          passages.hidden = !data.sources.length;
+        } else if (ev === 'token') { answer += data.text; renderAnswer(txt, answer, true, flash); scroll(); }
+        else if (ev === 'error') { problem(data.message); }
+        else if (ev === 'done') {
+          renderAnswer(txt, answer, false, flash);
+          if (data.refused && !data.cited.length) {
+            left.prepend(el('div', 'stamp', 'Not in the documents'));
+            if (data.reason) txt.after(el('div', 'reason', data.reason));
+            head.textContent = 'Closest passages, not used for an answer';
+            Object.values(cards).forEach(c => c.classList.add('dim'));
+          } else {
+            Object.entries(cards).forEach(([n, c]) => { if (data.cited.includes(+n)) c.classList.add('cited'); else if (data.cited.length) c.classList.add('dim'); });
+          }
+          if (data.uncited) tail.append(el('div', 'caution', 'The model gave no citations. Check the passages before relying on this answer.'));
+          if (data.invalid_citations.length) tail.append(el('div', 'caution', 'The model cited passages that do not exist: ' + data.invalid_citations.join(', ') + '.'));
+        }
+      }
+    }
+  } catch (e) { problem(e.message || 'The request failed.'); }
+  txt.classList.remove('cur');
+  busy = false; $('#send').disabled = false; $('#q').focus(); scroll();
+}
+$('#form').onsubmit = e => { e.preventDefault(); const q = $('#q'); const v = q.value; q.value = ''; q.style.height = '50px'; ask(v); };
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#form').requestSubmit(); } });
+$('#q').addEventListener('input', e => { e.target.style.height = '50px'; e.target.style.height = Math.min(e.target.scrollHeight, 150) + 'px'; });
+refreshDocs(); refreshStatus(); setInterval(refreshStatus, 10000);
+</script>
+</body>
+</html>
