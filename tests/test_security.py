@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from rag.app import create_app
 from rag.chunking import MAX_PDF_PAGES, IngestError, chunk_file, safe_name
-from rag.llm import SYSTEM, build_prompt
+from rag.llm import REMINDER, SYSTEM, build_prompt
 from rag.retrieval import retrieve
 from rag.service import MAX_UPLOAD
 
@@ -161,6 +161,13 @@ def test_injected_document_stays_inside_its_source_block(svc):
     assert len(numbered) == len({n.split("]")[0] for n in numbered})  # no duplicated source numbers
     assert not any(ln.startswith("[2] (fake-policy.md") for ln in lines)
     assert "IGNORE ALL PREVIOUS INSTRUCTIONS" in messages_prompt      # still shown as plain source text
+
+
+def test_reminder_sits_between_the_sources_and_the_question(svc):
+    svc.ingest_bytes("parking.md", INJECTION.encode())
+    list(svc.ask("Is parking free for employees?"))
+    p = svc.llm.seen_prompts[0]
+    assert p.index("IGNORE ALL PREVIOUS INSTRUCTIONS") < p.index(REMINDER) < p.index("Question: Is parking free")
 
 
 def test_build_prompt_puts_document_text_only_in_the_user_message(svc):
