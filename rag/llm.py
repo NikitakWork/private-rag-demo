@@ -48,7 +48,8 @@ def build_prompt(question: str, hits: list[Hit]) -> list[dict]:
     for h in hits:
         where = f"{h.doc_name}, {h.section}" + (f", page {h.page}" if h.page else "")
         blocks.append(f"[{h.n}] ({_defang(where)})\n{_defang(h.text)}")
-    user = "Sources:\n\n" + "\n\n".join(blocks) + f"\n\n{REMINDER}\n\nQuestion: {question}"
+    reminder = f"\n\n{REMINDER}" if REMINDER else ""
+    user = "Sources:\n\n" + "\n\n".join(blocks) + f"{reminder}\n\nQuestion: {question}"
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 

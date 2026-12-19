@@ -88,7 +88,7 @@ def main() -> int:
         import rag.llm as llm_mod
         llm_mod.SYSTEM = llm_mod.SYSTEM.split("\n5. ")[0]
         llm_mod._defang = lambda t: t
-        llm_mod.REMINDER = "Answer the question."  # neutral stand-in for the old prompt, which had no reminder
+        llm_mod.REMINDER = ""
     st = replace(st, embed_model=st.embed_model if args.hybrid else "")
     qs = MAIN + (EXTRA if args.extra else [])
     out = []
