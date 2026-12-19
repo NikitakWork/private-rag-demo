@@ -8,10 +8,10 @@ from pathlib import Path
 
 import numpy as np
 
-from .chunking import IngestError, chunk_file
+from .chunking import IngestError, chunk_file, safe_name
 from .config import Settings
 from .llm import REFUSAL, LLMError, Ollama, analyze_answer, build_prompt
-from .retrieval import retrieve
+from .retrieval import EmbeddingMismatch, retrieve
 from .store import Store
 
 log = logging.getLogger("rag")
@@ -29,7 +29,9 @@ class Service:
         return self.llm if self.settings.embed_model else None
 
     def ingest_bytes(self, name: str, data: bytes) -> dict:
-        name = Path(name).name
+        name = safe_name(name)
+        if not name:
+            raise IngestError("file name is empty")
         if len(data) > MAX_UPLOAD:
             raise IngestError("file is larger than 10 MB")
         kind, chunks = chunk_file(name, data)
@@ -49,7 +51,9 @@ class Service:
     def ingest_folder(self, folder: str) -> list[dict]:
         out = []
         for p in sorted(Path(folder).glob("*")):
-            if p.is_file() and p.suffix.lower() in {".md", ".markdown", ".txt", ".pdf"}:
+            if p.is_symlink():
+                log.warning("skipped %s: symbolic links are not followed", p.name)
+            elif p.is_file() and p.suffix.lower() in {".md", ".markdown", ".txt", ".pdf"}:
                 try:
                     out.append(self.ingest_bytes(p.name, p.read_bytes()))
                 except IngestError as e:
@@ -59,8 +63,9 @@ class Service:
     def ask(self, question: str) -> Iterator[tuple[str, dict]]:
         """Yields ('sources', {...}), then ('token', {...})*, then ('done', {...}) or ('error', {...})."""
         try:
-            r = retrieve(self.store, self.embedder, question, self.settings.top_k)
-        except LLMError as e:  # embedding of the question failed
+            r = retrieve(self.store, self.embedder, question, self.settings.top_k,
+                         coverage_min=self.settings.coverage_min, min_similarity=self.settings.min_similarity)
+        except (LLMError, EmbeddingMismatch) as e:  # embedding of the question failed / index built with another model
             yield "error", {"message": str(e)}
             return
         yield "sources", {
@@ -70,7 +75,8 @@ class Service:
         }
         if r.abstain:
             yield "token", {"text": REFUSAL}
-            yield "done", {"abstained": True, "reason": r.reason, "cited": [], "invalid_citations": [],
+            yield "done", {"abstained": True, "reason": r.reason, "coverage": round(r.coverage, 3),
+                           "similarity": None if r.similarity is None else round(r.similarity, 3), "cited": [], "invalid_citations": [],
                            "refused": True, "uncited": False}
             return
         answer = ""

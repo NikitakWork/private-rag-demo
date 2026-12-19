@@ -14,7 +14,7 @@ def events(resp_text: str):
 
 
 def test_api_flow(svc):
-    with TestClient(create_app(svc.settings, svc)) as c:
+    with TestClient(create_app(svc.settings, svc), base_url="http://localhost") as c:
         assert c.get("/").status_code == 200
         st = c.get("/api/status").json()
         assert st["ollama"]["chat_model_ready"] and st["documents"] == 6 and st["search"].startswith("BM25")

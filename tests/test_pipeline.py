@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from rag.chunking import IngestError, chunk_file
@@ -6,21 +9,12 @@ from rag.retrieval import retrieve
 
 from .conftest import fake_ollama
 
-# (question, expected source file, expected substring of the section). Hand-written for the bundled demo corpus.
-ANSWERABLE = [
-    ("How many days of annual leave do I get?", "leave-and-holidays.md", "Annual leave"),
-    ("Can I work from another country?", "remote-work-policy.md", "another country"),
-    ("Who approves a 500 EUR expense?", "expense-policy.md", "Approval limits"),
-    ("What do I do if my laptop is stolen?", "it-equipment.md", "stolen"),
-    ("How long do I have to report a phishing incident?", "security-policy.pdf", "Incident"),
-    ("How much parental leave do non birth parents get?", "leave-and-holidays.md", "Parental"),
-    ("What is the nightly hotel limit in London?", "expense-policy.md", "hotels"),
-    ("When are salaries paid?", "onboarding-faq.md", "paid"),
-    ("What is the home office allowance?", "remote-work-policy.md", "Home office"),
-    ("How long must I keep a password?", "security-policy.pdf", ""),
-]
-UNANSWERABLE = ["What is the stock option vesting schedule?", "What is the capital of France?",
-                "Do we have a dog-friendly office?", "Which cloud provider hosts our servers?"]
+ROOT = Path(__file__).resolve().parent.parent
+
+# The questions live in eval/retrieval_questions.json and are shared with scripts/eval_retrieval.py.
+QUESTIONS = json.loads((ROOT / "eval" / "retrieval_questions.json").read_text(encoding="utf-8"))["questions"]
+ANSWERABLE = [(q["question"], q["doc"], q["section_contains"]) for q in QUESTIONS if q["answerable"]]
+UNANSWERABLE = [q["question"] for q in QUESTIONS if not q["answerable"]]
 
 
 def test_corpus_indexed(svc):
@@ -116,3 +110,7 @@ def test_hybrid_mode_code_path(tmp_path):
     assert all(r["embedded"] for r in res) and s.store.stats()["vectors"] == s.store.stats()["chunks"]
     r = retrieve(s.store, s.embedder, "How many days of annual leave do I get?")
     assert r.mode == "hybrid" and r.hits[0].doc_name == "leave-and-holidays.md"
+
+
+def test_question_set_has_the_documented_shape():
+    assert len(ANSWERABLE) == 10 and len(UNANSWERABLE) == 4

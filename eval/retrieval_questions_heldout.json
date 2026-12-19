@@ -1,0 +1,81 @@
+{
+  "description": "Held-out set (8 paraphrased answerable, 7 unanswerable), written after the first 14 and NOT used to choose MIN_SIMILARITY. Same rules as retrieval_questions.json.",
+  "questions": [
+    {
+      "question": "How much time off per year am I entitled to?",
+      "answerable": true,
+      "doc": "leave-and-holidays.md",
+      "section_contains": "Annual leave"
+    },
+    {
+      "question": "Which laptop do engineers receive?",
+      "answerable": true,
+      "doc": "it-equipment.md",
+      "section_contains": "Laptops"
+    },
+    {
+      "question": "How long is the trial period for new hires?",
+      "answerable": true,
+      "doc": "onboarding-faq.md",
+      "section_contains": "probation"
+    },
+    {
+      "question": "What is the daily food allowance when travelling for work?",
+      "answerable": true,
+      "doc": "expense-policy.md",
+      "section_contains": "Meals during travel"
+    },
+    {
+      "question": "How much does the company pay for coworking?",
+      "answerable": true,
+      "doc": "remote-work-policy.md",
+      "section_contains": "Coworking"
+    },
+    {
+      "question": "Who is paired with a new employee during the first months?",
+      "answerable": true,
+      "doc": "onboarding-faq.md",
+      "section_contains": "buddy"
+    },
+    {
+      "question": "Is the office open between Christmas and New Year?",
+      "answerable": true,
+      "doc": "leave-and-holidays.md",
+      "section_contains": "Company holidays"
+    },
+    {
+      "question": "What is the budget for training courses?",
+      "answerable": true,
+      "doc": "leave-and-holidays.md",
+      "section_contains": "Learning budget"
+    },
+    {
+      "question": "How much is the annual bonus?",
+      "answerable": false
+    },
+    {
+      "question": "Is there a gym membership benefit?",
+      "answerable": false
+    },
+    {
+      "question": "How do I request a company car?",
+      "answerable": false
+    },
+    {
+      "question": "What is the notice period after probation?",
+      "answerable": false
+    },
+    {
+      "question": "Who is the CEO of Northwind Labs?",
+      "answerable": false
+    },
+    {
+      "question": "What programming languages does the company use?",
+      "answerable": false
+    },
+    {
+      "question": "How do I reset my Slack password?",
+      "answerable": false
+    }
+  ]
+}

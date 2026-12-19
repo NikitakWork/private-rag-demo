@@ -1,0 +1,81 @@
+{
+  "description": "Hand-written retrieval questions for demo_docs/. answerable: the expected passage must be in the top 3 and the gate must not abstain. Otherwise the gate must abstain.",
+  "questions": [
+    {
+      "question": "How many days of annual leave do I get?",
+      "answerable": true,
+      "doc": "leave-and-holidays.md",
+      "section_contains": "Annual leave"
+    },
+    {
+      "question": "Can I work from another country?",
+      "answerable": true,
+      "doc": "remote-work-policy.md",
+      "section_contains": "another country"
+    },
+    {
+      "question": "Who approves a 500 EUR expense?",
+      "answerable": true,
+      "doc": "expense-policy.md",
+      "section_contains": "Approval limits"
+    },
+    {
+      "question": "What do I do if my laptop is stolen?",
+      "answerable": true,
+      "doc": "it-equipment.md",
+      "section_contains": "stolen"
+    },
+    {
+      "question": "How long do I have to report a phishing incident?",
+      "answerable": true,
+      "doc": "security-policy.pdf",
+      "section_contains": "Incident"
+    },
+    {
+      "question": "How much parental leave do non birth parents get?",
+      "answerable": true,
+      "doc": "leave-and-holidays.md",
+      "section_contains": "Parental"
+    },
+    {
+      "question": "What is the nightly hotel limit in London?",
+      "answerable": true,
+      "doc": "expense-policy.md",
+      "section_contains": "hotels"
+    },
+    {
+      "question": "When are salaries paid?",
+      "answerable": true,
+      "doc": "onboarding-faq.md",
+      "section_contains": "paid"
+    },
+    {
+      "question": "What is the home office allowance?",
+      "answerable": true,
+      "doc": "remote-work-policy.md",
+      "section_contains": "Home office"
+    },
+    {
+      "question": "How long must I keep a password?",
+      "answerable": true,
+      "doc": "security-policy.pdf",
+      "section_contains": ""
+    },
+    {
+      "question": "What is the stock option vesting schedule?",
+      "answerable": false
+    },
+    {
+      "question": "What is the capital of France?",
+      "answerable": false
+    },
+    {
+      "question": "Do we have a dog-friendly office?",
+      "answerable": false
+    },
+    {
+      "question": "Which cloud provider hosts our servers?",
+      "answerable": false
+    }
+  ]
+}
