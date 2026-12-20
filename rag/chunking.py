@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass
 
 MAX_CHARS = 900
+MAX_PDF_PAGES = 300
+MAX_NAME = 120
 
 
 @dataclass(frozen=True)
@@ -17,6 +19,17 @@ class Chunk:
 
 class IngestError(Exception):
     pass
+
+
+def safe_name(raw: str) -> str:
+    """Display name for an uploaded file. The name is never used as a path; this only keeps the library tidy:
+    drops directory parts (both / and \\), control characters and over-long names."""
+    name = re.split(r"[\\/]", raw or "")[-1]
+    name = "".join(ch for ch in name if ch.isprintable()).strip()
+    if len(name) > MAX_NAME:
+        stem, dot, ext = name.rpartition(".")
+        name = (stem[: MAX_NAME - len(ext) - 1] + dot + ext) if dot and len(ext) < 10 else name[:MAX_NAME]
+    return name
 
 
 def _sentences(text: str) -> list[str]:
@@ -77,6 +90,8 @@ def chunk_pdf(data: bytes) -> list[Chunk]:
 
     try:
         reader = PdfReader(io.BytesIO(data))
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise IngestError(f"PDF has {len(reader.pages)} pages; the limit is {MAX_PDF_PAGES}")
         pages = [(i + 1, (p.extract_text() or "")) for i, p in enumerate(reader.pages)]
     except (PyPdfError, ValueError, OSError) as e:
         raise IngestError(f"cannot read PDF: {e}") from e
@@ -93,7 +108,8 @@ def chunk_pdf(data: bytes) -> list[Chunk]:
 
 
 def chunk_file(name: str, data: bytes) -> tuple[str, list[Chunk]]:
-    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    stem, dot, ext = name.rpartition(".")
+    ext = ext.lower() if dot and stem else ""
     if ext == "pdf":
         return "pdf", chunk_pdf(data)
     if ext in {"md", "markdown", "txt"}:
@@ -101,6 +117,8 @@ def chunk_file(name: str, data: bytes) -> tuple[str, list[Chunk]]:
             text = data.decode("utf-8")
         except UnicodeDecodeError as e:
             raise IngestError("file is not valid UTF-8 text") from e
+        if "\x00" in text:
+            raise IngestError("file contains NUL bytes; it does not look like a text file")
         chunks = chunk_markdown(text)
         if not chunks:
             raise IngestError("file is empty")

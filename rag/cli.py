@@ -11,6 +11,7 @@ from .service import Service
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # one INFO line per request is noise in a terminal
     ap = argparse.ArgumentParser(prog="python -m rag", description="Private RAG demo (local Ollama)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("serve", help="start the web UI")
@@ -41,7 +42,7 @@ def main() -> None:
             else:
                 try:
                     res = [svc.ingest_bytes(p.name, p.read_bytes())]
-                except IngestError as e:
+                except (IngestError, OSError) as e:
                     sys.exit(f"{p}: {e}")
             for r in res:
                 print(f"{r['name']}: {'already indexed' if r['duplicate'] else str(r['chunks']) + ' chunks'}")
